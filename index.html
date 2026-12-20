@@ -34,6 +34,8 @@ nav button.on{color:var(--ac)}
 #st{text-align:center;color:var(--mu);font-size:14px;min-height:20px}
 .hi{cursor:pointer}.hi div:first-child{flex:1}.hi div:last-child{flex:none}h2{font-size:20px}
 .c{text-align:center}.hero b{font-size:52px;line-height:1.1}.card span{color:var(--mu);font-size:14px;margin-left:4px}.strip{display:flex;align-items:center;gap:12px;margin-bottom:10px}#cv2{width:100%;height:210px;display:block}
+#td,#tl{font-size:17px;white-space:nowrap}#tm{white-space:nowrap}
+#md{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:5000}#md.on{display:flex}#md .box{background:var(--cd);color:var(--tx);border:1px solid var(--bd);border-radius:18px;padding:20px;max-width:340px;width:100%}#md h3{margin:0 0 6px;font-size:20px}#md p{margin:0 0 16px;color:var(--mu)}
 </style></head><body>
 <main>
 <section class="tab on" id="t0">
@@ -46,10 +48,10 @@ nav button.on{color:var(--ac)}
   <div class="card c"><small>Højdemeter</small><b id="vt">0,00</b><span>m</span></div>
  </div>
  <div class="card"><b style="font-size:18px">Hastighedskurve</b><small><span style="color:#0a84ff;margin:0">●</span> Blå: denne tur &nbsp; <span style="color:#ef4444;margin:0">●</span> Rød: seneste tur fra historik</small><canvas id="cv2" style="margin-top:8px"></canvas></div>
- <div class="card c" style="margin:10px 0"><small>Tid</small><b id="tm">00:00:00</b></div>
+ <div class="card c" style="margin:10px 0"><small>Tid</small><b id="tm">00:00:00.000</b></div>
  <div class="grid" style="margin-top:0">
-  <div class="card c"><small>Tid på pisten ⛷️</small><b id="td">00:00:00</b></div>
-  <div class="card c"><small>Tid i lift 🚠</small><b id="tl">00:00:00</b></div>
+  <div class="card c"><small>Tid på pisten ⛷️</small><b id="td">00:00:00.000</b></div>
+  <div class="card c"><small>Tid i lift 🚠</small><b id="tl">00:00:00.000</b></div>
  </div>
  <button id="go">Start tracking</button>
  <button class="s" id="ps" style="display:none;margin-top:10px">Pause</button>
@@ -64,6 +66,7 @@ nav button.on{color:var(--ac)}
 <section class="tab" id="t2"><div id="list"></div></section>
 <section class="tab" id="t3"><div id="hist"></div></section>
 </main>
+<div id="md"><div class="box"><h3>Stop tracking?</h3><p>Turen afsluttes og gemmes i Historik.</p><button class="stop" id="my">Stop og gem</button><button class="s" id="mn" style="margin-top:10px">Fortsæt tracking</button></div></div>
 <nav><button class="on" data-t="0">Live</button><button data-t="1">Kort</button><button data-t="2">Runs</button><button data-t="3">Historik</button></nav>
 <script>
 let VIEW=null,HID=null,HL=null;
@@ -77,7 +80,7 @@ function load(){try{const d=JSON.parse(localStorage.getItem('skitrack')||'null')
 function endRun(){const r=S.cur;S.cur=null;if(!r)return;const drop=r.a0-r.a1;
  if(drop>=25&&r.d>=150){const n=S.runs.length+1;r.n=n;r.drop=Math.round(drop);r.avg=r.d/((r.t1-r.t0)/1000)*3.6;S.runs.push(r);S.vert+=drop;
   for(let i=r.i0;i<=r.i1;i++)if(S.pts[i]&&S.pts[i].m=='down')S.pts[i].r=n}}
-function onPos(p){if(S.paused)return;const c=p.coords;if(c.accuracy>35)return;const t=p.timestamp,L=S.gap?null:S.pts[S.pts.length-1];
+function onPos(p){if(S.paused)return;const c=p.coords;if(c.accuracy>35){S.weak=1;S.wacc=Math.round(c.accuracy);return}const t=p.timestamp,L=S.gap?null:S.pts[S.pts.length-1];
  let dt=L?(t-L.t)/1000:0,d=L?hav(L.la,L.lo,c.latitude,c.longitude):0;if(L&&dt<=0)return;
  let spd=c.speed!=null&&!isNaN(c.speed)?c.speed*3.6:(L?d/dt*3.6:0);if(spd>140)return;
  const alt=c.altitude!=null?c.altitude:(L?L.a:0);S.sa=S.sa==null?alt:S.sa+0.3*(alt-S.sa);
@@ -86,20 +89,20 @@ function onPos(p){if(S.paused)return;const c=p.coords;if(c.accuracy>35)return;co
  const prev=S.mode;let m=prev;
  if(vr<-0.5&&spd>4)m='down';else if(vr>0.5)m='up';
  if(spd<2){S.still+=dt;if(S.still>20)m='rest'}else S.still=0;
- if(d>0.5)S.dist+=d;if(m=='down'&&d>0.5)S.dD+=d;if(L){const k=dt*1000;if(m=='down')S.tD+=k;else if(m=='up')S.tU+=k;else S.tR+=k;const T=S.tD+S.tU+S.tR;if(!S.sp.length||T-S.lsp>=10000){S.sp.push([+(T/60000).toFixed(2),Math.round(spd)]);S.lsp=T}}
+ if(d>0.5)S.dist+=d;if(m=='down'&&d>0.5)S.dD+=d;S.lastFix=Date.now();S.weak=0;
  const i=S.pts.length;S.pts.push({la:c.latitude,lo:c.longitude,a:S.sa,s:spd,t,m,g:S.gap?1:0});S.gap=0;
  if(m=='down'){if(prev!='down')S.cur={t0:t,a0:S.sa,d:0,max:0,i0:i};
   if(S.cur){S.cur.d+=d>0.5?d:0;S.cur.max=Math.max(S.cur.max,spd);S.cur.a1=S.sa;S.cur.t1=t;S.cur.i1=i}if(spd>S.maxV)S.maxV=spd}
  else if(prev=='down')endRun();
  S.mode=m;ui(spd);if(i%4==0)draw(false);if(i%20==0)save()}
-const n2=v=>(v||0).toFixed(2).replace('.',','),hms=ms=>{const t=Math.floor((ms||0)/1000);return[Math.floor(t/3600),Math.floor(t%3600/60),t%60].map(v=>String(v).padStart(2,'0')).join(':')};
+const n2=v=>(v||0).toFixed(2).replace('.',','),hms=ms=>{ms=Math.max(0,Math.floor(ms||0));const t=Math.floor(ms/1000);return[Math.floor(t/3600),Math.floor(t%3600/60),t%60].map(v=>String(v).padStart(2,'0')).join(':')+'.'+String(ms%1000).padStart(3,'0')};
 function ui(spd){S.spd=spd||0;const live=S.cur&&S.cur.a1?S.cur.a0-S.cur.a1:0;
  $('#mx').textContent=n2(S.maxV);$('#lt').textContent=HL?n2(HL.maxV):'–';
  $('#av').textContent=n2(S.tD>0?S.dD/(S.tD/1000)*3.6:0);
  $('#ds').textContent=n2(S.dist/1000);$('#vt').textContent=n2(S.vert+(live>0?live:0));
  $('#tm').textContent=hms(S.tD+S.tU+S.tR);$('#td').textContent=hms(S.tD);$('#tl').textContent=hms(S.tU);
  $('#spd').textContent=Math.round(spd||0)+' km/t';$('#rn').textContent='Runs: '+S.runs.length;
- $('#st').textContent=!S.on?'Klar':S.paused?'På pause – tryk Fortsæt, når du skal videre':({down:'Du kører nedad',up:'I lift / op ad bakke',rest:'Står stille'})[S.mode]||'Søger GPS…';
+ $('#st').textContent=!S.on?'Klar':S.paused?'På pause – tryk Fortsæt, når du skal videre':!S.lastFix?'Søger GPS…':S.weak?'Svagt GPS-signal ('+S.wacc+' m) – gå ud under åben himmel':({down:'Du kører nedad',up:'I lift / op ad bakke',rest:'Står stille'})[S.mode]||'Søger GPS…';
  $('#ic').textContent=!S.on?'🎿':S.paused?'⏸️':({down:'⛷️',up:'🚠',rest:'🧍'})[S.mode];curve()}
 function curve(){const cv=$('#cv2');if(!cv)return;const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;const r=window.devicePixelRatio||1;cv.width=w*r;cv.height=h*r;
  const x=cv.getContext('2d');x.scale(r,r);const st=getComputedStyle(document.documentElement),mu=st.getPropertyValue('--mu'),bd=st.getPropertyValue('--bd');
@@ -112,7 +115,7 @@ function curve(){const cv=$('#cv2');if(!cv)return;const w=cv.clientWidth,h=cv.cl
  const ln=(q,c)=>{if(q.length<2)return;x.strokeStyle=c;x.lineWidth=2;x.lineJoin='round';x.beginPath();q.forEach((p,i)=>i?x.lineTo(PX(p[0]),PY(p[1])):x.moveTo(PX(p[0]),PY(p[1])));x.stroke()};
  ln(b,'#ef4444');ln(a,'#0a84ff')}
 
-async function start(real){VIEW=null;$('#vb').style.display='none';S.on=true;S.t0=Date.now();S.paused=0;$('#ps').style.display='';$('#ps').textContent='Pause';$('#go').textContent='Stop tracking';$('#go').className='stop';
+async function start(real){VIEW=null;$('#vb').style.display='none';S.on=true;S.t0=Date.now();S.lastFix=0;S.weak=0;lastTick=Date.now();S.paused=0;$('#ps').style.display='';$('#ps').textContent='Pause';$('#go').textContent='Stop tracking';$('#go').className='stop';
  if(real){if(!navigator.geolocation){$('#st').textContent='GPS er ikke tilgængelig her';stop();return}
   watch();
   try{S.wl=await navigator.wakeLock.request('screen')}catch(e){}}
@@ -142,7 +145,10 @@ function lst(){const L=$('#list');if(!S.runs.length){L.innerHTML='<p class="note
  L.innerHTML=S.runs.map(r=>'<div class="card run" style="margin-bottom:10px"><div class="dot" style="background:var('+COL[(r.n-1)%4]+')"></div><div><b>Run '+r.n+'</b><br><small>'+(r.d/1000).toFixed(2)+' km · '+r.drop+' m ned · '+fmt(r.t1-r.t0)+'</small></div><div style="text-align:right"><b>'+Math.round(r.max)+'</b><br><small>topfart km/t</small></div></div>').reverse().join('')}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x==b));
  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('on',i==b.dataset.t));draw();lst();hist();curve()});
-$('#go').onclick=()=>S.on?stop():start(true);
+$('#go').onclick=()=>S.on?$('#md').classList.add('on'):start(true);
+$('#my').onclick=()=>{$('#md').classList.remove('on');if(S.on)stop()};
+$('#mn').onclick=()=>$('#md').classList.remove('on');
+$('#md').onclick=e=>{if(e.target.id=='md')$('#md').classList.remove('on')};
 let rc=0;$('#rst').onclick=e=>{if(!rc){rc=1;e.target.textContent='Tryk igen for at slette';setTimeout(()=>{rc=0;e.target.textContent='Nulstil'},3000)}else{rc=0;e.target.textContent='Nulstil';S.on&&(S.nosave=1,stop());reset()}};
 const HK='skitrack_hist';
 function gh(){try{return JSON.parse(localStorage.getItem(HK)||'[]')}catch(e){return[]}}
@@ -171,9 +177,18 @@ function hist(){const el=$('#hist'),A=gh();HL=A[0]||null;
 function watch(){S.wid=navigator.geolocation.watchPosition(onPos,e=>{$('#st').textContent='GPS-fejl: '+e.message},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
 function pause(){if(!S.on)return;
  if(!S.paused){S.paused=1;endRun();S.mode='rest';if(S.wid!=null){navigator.geolocation.clearWatch(S.wid);S.wid=null}$('#ps').textContent='Fortsæt'}
- else{S.paused=0;S.gap=1;S.hist=[];S.sa=null;S.still=0;S.cur=null;if(!S.sim)watch();$('#ps').textContent='Pause'}
+ else{S.paused=0;S.lastFix=0;S.gap=1;S.hist=[];S.sa=null;S.still=0;S.cur=null;if(!S.sim)watch();$('#ps').textContent='Pause'}
  ui(0);save()}
 $('#ps').onclick=pause;
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+let lastTick=Date.now();
+function acc(){const n=Date.now(),k=n-lastTick;lastTick=n;if(!S.on||S.paused)return;
+ if(S.lastFix&&n-S.lastFix>20000&&S.mode!='rest'){endRun();S.mode='rest'}
+ if(S.mode=='down')S.tD+=k;else if(S.mode=='up')S.tU+=k;else S.tR+=k}
+function clock(){$('#tm').textContent=hms(S.tD+S.tU+S.tR);$('#td').textContent=hms(S.tD);$('#tl').textContent=hms(S.tU)}
+setInterval(()=>{acc();if(!S.on||S.paused)return;const n=Date.now(),T=S.tD+S.tU+S.tR,fresh=S.lastFix&&n-S.lastFix<=5000;
+ if(!S.sp.length||T-S.lsp>=10000){S.sp.push([+(T/60000).toFixed(2),fresh?Math.round(S.spd||0):0]);S.lsp=T;save()}
+ ui(fresh?S.spd:0)},1000);
+(function raf(){acc();clock();requestAnimationFrame(raf)})();
 addEventListener('resize',()=>{draw();curve()});load();if(S.pts.length>1){archive();reset()}lst();hist();ui(0);
 </script></body></html>
